@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 /* Plano: pinheiro escuro, vermelho e dourado, luzes de Natal no topo. Pergunta à esquerda, boneco a montar-se à direita. Feito para projetar; o telemóvel tem uma vista própria. */
@@ -152,6 +151,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
   var LET=['A','B','C'];
+  /* mensagens pela internet (ntfy.sh, sem contas): funciona em 4G e em qualquer rede */
+  var NB=window.NTFY_BASE||'https://ntfy.sh';
+  function pub(topic,obj){try{fetch(NB+'/'+topic,{method:'POST',body:JSON.stringify(obj)}).catch(function(){})}catch(e){}}
+  function sub(topic,cb,onopen){
+    var es=new EventSource(NB+'/'+topic+'/sse');
+    es.onopen=function(){if(onopen)onopen()};
+    es.onmessage=function(ev){try{var d=JSON.parse(ev.data);if(d.event&&d.event!=='message')return;cb(JSON.parse(d.message))}catch(e){}};
+    return es;
+  }
 
   /* luzes de Natal e neve (comum ao ecrã e ao telemóvel) */
   (function(){
@@ -222,31 +230,36 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     }
     setInterval(phTick,250);
     function onState(m){
-      if(!m||m.t!=='st')return;
+      if(!m||m.t!=='st'||!m.p||!m.p[ps.id])return;
+      var me=m.p[ps.id];m.score=me[0];m.myK=me[1];m.gain=me[2];m.place=me[3];m.total=m.tot;
+      var prevI=ps.s?ps.s.i:-1,prevStage=ps.s?ps.s.stage:'';
       ps.s=m;
       if(m.phase==='lobby'||m.phase==='setup'){ps.view='wait'}
       else if(m.phase==='game'){
-        if(m.stage==='ask'){ps.deadline=Date.now()+m.tleft*1000;ps.view=(ps.answeredQ===m.i)?'ans':'q'}
-        else{ps.myK=(ps.answeredQ===m.i)?ps.myK:null;m.myK=ps.myK;ps.view='res'}
+        if(m.stage==='ask'){
+          if(me[1]!==null){ps.myK=me[1];ps.answeredQ=m.i}
+          if(!(prevI===m.i&&prevStage==='ask'&&(ps.view==='q'||ps.view==='ans')))ps.deadline=Date.now()+m.tleft*1000;
+          ps.view=(ps.answeredQ===m.i)?'ans':'q';
+        } else ps.view='res';
       } else if(m.phase==='final'){ps.view='fin'}
       try{if(navigator.vibrate&&(ps.view==='q'||ps.view==='res'))navigator.vibrate(60)}catch(e){}
       phRender();
     }
     function phConnect(){
       ps.view='conn';phRender();
+      if(ps.es){try{ps.es.close()}catch(e){}}
+      if(ps.ht)clearInterval(ps.ht);
+      var out='amigolu-'+joinCode+'-out',inn='amigolu-'+joinCode+'-in',got=false,n=0;
+      function hello(){pub(inn,{t:'join',id:ps.id,name:ps.name})}
       try{
-        var pr=new Peer(undefined,window.PEER_OPTS||{});ps.peer=pr;
-        var failed=setTimeout(function(){ps.view='err';ps.err='O ecrã não respondeu. Confirma que o jogo está aberto no ecrã grande.';phRender()},12000);
-        pr.on('error',function(e){clearTimeout(failed);ps.view='err';ps.err=(e&&e.type==='peer-unavailable')?'Não encontrei o jogo. Lê o QR code outra vez no ecrã.':'Não consegui ligar. Tenta outra vez.';phRender()});
-        pr.on('open',function(){
-          var c=pr.connect('amigolu-'+joinCode,{reliable:true});ps.conn=c;
-          c.on('open',function(){clearTimeout(failed);ps.tries=0;c.send({t:'join',id:ps.id,name:ps.name});if(ps.view==='conn'){ps.view='wait';phRender()}});
-          c.on('data',onState);
-          c.on('close',function(){
-            if(ps.tries<5){ps.tries++;setTimeout(phConnect,1500)}else{ps.view='err';ps.err='A ligação caiu.';phRender()}
-          });
-        });
-      }catch(e){ps.view='err';ps.err='Este navegador não consegue ligar ao jogo.';phRender()}
+        ps.es=sub(out,function(m){if(m&&m.p&&m.p[ps.id])got=true;onState(m)},hello);
+      }catch(e){ps.view='err';ps.err='Este navegador não consegue ligar ao jogo.';phRender();return}
+      ps.ht=setInterval(function(){
+        if(got){clearInterval(ps.ht);return}
+        n++;
+        if(n>=6){clearInterval(ps.ht);ps.view='err';ps.err='O ecrã não respondeu. Confirma que o jogo está aberto no ecrã grande e que leste o QR code mais recente.';phRender();return}
+        hello();
+      },3000);
     }
     app.addEventListener('click',function(e){
       var b=e.target.closest('[data-p]');if(!b)return;
@@ -255,14 +268,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
         var v=(document.getElementById('pname').value||'').trim().slice(0,20);
         if(!v){document.getElementById('pname').focus();return}
         ps.name=v;try{sessionStorage.setItem('amigo_name',v)}catch(x){}
-        if(typeof Peer==='undefined'){ps.view='err';ps.err='Este navegador não carregou a ligação ao jogo.';phRender();return}
+        if(typeof EventSource==='undefined'){ps.view='err';ps.err='Este navegador não consegue ligar ao jogo.';phRender();return}
         phConnect();
       } else if(a==='retry'){ps.tries=0;phConnect()}
       else if(a==='ans'){
-        if(ps.view!=='q'||!ps.conn)return;
+        if(ps.view!=='q')return;
         var k=parseInt(b.getAttribute('data-k'),10);
         ps.answeredQ=ps.s.i;ps.myK=k;ps.view='ans';
-        try{ps.conn.send({t:'ans',id:ps.id,q:ps.s.i,k:k})}catch(x){}
+        pub('amigolu-'+joinCode+'-in',{t:'ans',id:ps.id,q:ps.s.i,k:k});
         phRender();
       }
     });
@@ -524,34 +537,26 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     if(st.phase==='lobby')drawQR();
   }
 
-  /* ligação aos telemóveis (peer a peer, sem servidor nosso) */
+  /* ligação aos telemóveis */
   function initNet(){
-    if(typeof Peer==='undefined')return;
+    if(typeof EventSource==='undefined')return;
     if(/claude\.ai|claudeusercontent|anthropic/.test(location.host))return;
     net.code=Math.random().toString(36).slice(2,7).replace(/[^a-z0-9]/g,'a');
-    try{
-      var pr=new Peer('amigolu-'+net.code,window.PEER_OPTS||{});net.peer=pr;
-      pr.on('open',function(){net.on=true;if(st.phase==='setup')render()});
-      pr.on('error',function(e){if(e&&e.type==='unavailable-id'&&!net.retried){net.retried=true;initNet()}});
-      pr.on('connection',function(c){
-        c.on('data',function(m){onMsg(c,m)});
-        c.on('close',function(){pids().forEach(function(id){if(net.p[id].conn===c){net.p[id].on=false}});if(st.phase==='lobby')render();else if(st.phase==='game'&&st.stage==='ask')paintAnswered()});
-      });
-    }catch(e){}
+    try{net.es=sub('amigolu-'+net.code+'-in',onMsg,function(){if(!net.on){net.on=true;if(st.phase==='setup')render()}})}catch(e){}
   }
   function uniqueName(n,pid){
     var base=n,k=2,taken=function(x){return pids().some(function(id){return id!==pid&&net.p[id].name.toLowerCase()===x.toLowerCase()})};
     while(taken(n)){n=base+' '+k;k++}
     return n;
   }
-  function onMsg(c,m){
+  function onMsg(m){
     if(!m||typeof m!=='object')return;
     var pid=String(m.id||'').slice(0,24);
+    if(!pid)return;
     if(m.t==='join'){
       var nm=String(m.name||'').trim().slice(0,20)||'Jogador',p=net.p[pid];
-      if(!p){p=net.p[pid]={name:uniqueName(nm,pid),score:0,ans:null,gain:0,conn:c,on:true};sound('join')}
-      else{p.conn=c;p.on=true}
-      syncPl();sendTo(pid);
+      if(!p){p=net.p[pid]={name:uniqueName(nm,pid),score:0,ans:null,gain:0,on:true};sound('join')}
+      syncPl();bcast();
       if(st.phase==='lobby')render();
     } else if(m.t==='ans'){
       var q=net.p[pid];
@@ -559,27 +564,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       if(m.k!==0&&m.k!==1&&m.k!==2)return;
       q.ans={k:m.k,left:st.tleft};
       paintAnswered();
-      var open=pids().filter(function(id){return net.p[id].on});
-      if(open.length&&open.every(function(id){return net.p[id].ans}))setTimeout(resolveRound,700);
+      if(pids().every(function(id){return net.p[id].ans}))setTimeout(resolveRound,700);
     }
   }
   function answered(){return pids().filter(function(id){return net.p[id].ans}).length}
   function paintAnswered(){var c=document.getElementById('cnt');if(c)c.textContent=answered()+' de '+nPlayers()+' responderam'}
-  function stateFor(pid){
-    var p=net.p[pid];
-    var base={t:'st',phase:st.phase,stage:st.stage,i:st.i,n:NQ,tleft:st.tleft,score:p.score};
-    if(st.phase==='game'){
-      var q=Q(st,st.i);base.q=q.q;base.o=q.o;
-      if(st.stage==='result'){base.correctIdx=q.a;base.myK=p.ans?p.ans.k:null;base.gain=p.gain||0}
-    } else if(st.phase==='final'){
-      var sorted=pids().map(function(id){return net.p[id]}).sort(function(a,b){return b.score-a.score});
-      base.place=sorted.indexOf(p)+1;base.total=sorted.length;base.reveal=st.reveal;if(st.reveal)base.who=KEY_NAME;
-    }
-    return base;
+  function bcast(){
+    if(!net.on)return;
+    var b={t:'st',phase:st.phase,stage:st.stage,i:st.i,n:NQ,tleft:st.tleft,tot:nPlayers(),p:{}};
+    if(st.phase==='game'){var q=Q(st,st.i);b.q=q.q;b.o=q.o;if(st.stage==='result')b.correctIdx=q.a}
+    var sorted=pids().sort(function(x,y){return net.p[y].score-net.p[x].score});
+    pids().forEach(function(id){var p=net.p[id];b.p[id]=[p.score,p.ans?p.ans.k:null,p.gain||0,sorted.indexOf(id)+1]});
+    if(st.phase==='final'){b.reveal=st.reveal;if(st.reveal)b.who=KEY_NAME}
+    pub('amigolu-'+net.code+'-out',b);
   }
-  function sendTo(pid){var p=net.p[pid];if(p&&p.conn&&p.on){try{p.conn.send(stateFor(pid))}catch(e){}}}
-  function sendAll(){pids().forEach(sendTo)}
-
+  function sendAll(){bcast()}
   /* ações */
   function award(){
     st.team+=PTS;st.res[st.i]={ok:true};st.last=st.i;st.stage='result';stopTimer();
