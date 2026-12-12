@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monta o boneco do amigo secreto</title>
-<meta name="claude:search" content="Jogo de Natal em ecrã inteiro para projetar. Cada pessoa lê um QR code, entra com o nome no telemóvel e responde a perguntas de cultura geral sobre Portugal contra o relógio. A cada ronda ganha pontos e aparece uma peça num boneco, até se descobrir quem é o amigo secreto. Tem confetti, sons, luzes de Natal e ranking.">
+<meta name="claude:search" content="Jogo de Natal em ecrã inteiro para projetar. Cada pessoa lê um QR code, entra com o nome no telemóvel e responde a perguntas básicas sobre o Código da Praxe contra o relógio. A cada ronda ganha pontos e aparece uma peça num boneco, até se descobrir quem é o amigo secreto. Tem confetti, sons, luzes de Natal e ranking.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
@@ -306,26 +306,27 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   };
   /* as peças aparecem por esta ordem: primeiro as genéricas, no fim as que dão a pista */
   var ORDER=['jeans','necklace','hat','bag','sunglasses','lips','hair','scarf','tee','pompons'];
-  /* banco de cultura geral, nível médio, público português. a = índice da opção certa */
+  /* perguntas básicas sobre o Código da Praxe da Universidade do Minho. a = índice da opção certa (as opções são baralhadas em cada jogo) */
   var BANK=[
-    {q:'Em que ano foi a Revolução dos Cravos?',o:['1964','1974','1986'],a:1},
-    {q:'Quem escreveu "Os Lusíadas"?',o:['Fernando Pessoa','Eça de Queirós','Luís de Camões'],a:2},
-    {q:'Qual é o rio mais extenso da Península Ibérica?',o:['Tejo','Douro','Guadiana'],a:0},
-    {q:'Qual é o ponto mais alto de Portugal continental?',o:['Serra do Gerês','Serra da Estrela','Serra de Sintra'],a:1},
-    {q:'Em que ano Portugal venceu o Campeonato da Europa de futebol?',o:['2004','2012','2016'],a:2},
-    {q:'Quem recebeu o Prémio Nobel da Literatura em 1998?',o:['José Saramago','Fernando Pessoa','Sophia de Mello Breyner'],a:0},
-    {q:'Quantas ilhas tem o arquipélago dos Açores?',o:['7','9','11'],a:1},
-    {q:'O que se come tradicionalmente na Consoada, a 24 de dezembro?',o:['Francesinha','Cozido à portuguesa','Bacalhau cozido com todos'],a:2},
-    {q:'Qual era a moeda de Portugal antes do euro?',o:['Lira','Peseta','Escudo'],a:2},
-    {q:'Em que cidade fica a Torre dos Clérigos?',o:['Porto','Lisboa','Coimbra'],a:0},
-    {q:'Quantos distritos tem Portugal continental?',o:['16','18','20'],a:1},
-    {q:'Que santo se celebra em Lisboa a 13 de junho?',o:['São João','Santo António','São Pedro'],a:1},
-    {q:'Que navegador chegou à Índia por mar em 1498?',o:['Pedro Álvares Cabral','Vasco da Gama','Bartolomeu Dias'],a:1},
-    {q:'Quem é conhecida como a rainha do fado?',o:['Amália Rodrigues','Mariza','Carminho'],a:0},
-    {q:'Em que ano Portugal aderiu à então CEE, hoje União Europeia?',o:['1974','1986','1999'],a:1},
-    {q:'Como se chama a maior albufeira artificial da Europa Ocidental, no Alentejo?',o:['Alqueva','Castelo do Bode','Maranhão'],a:0}
+    {q:"Como se chama o estudante do 1.º ano?",o:["Caloiro", "Novilho", "Noviço"],a:0},
+    {q:"Como se chama o estudante do 2.º ano?",o:["Noviço", "Frei", "Abade"],a:0},
+    {q:"Como se chama o estudante do 3.º ano?",o:["Frei ou Freira", "Abade ou Abadessa", "Cardeal"],a:0},
+    {q:"Como se chama o estudante do 4.º ano?",o:["Abade ou Abadessa", "Frei ou Freira", "Novilho"],a:0},
+    {q:"Como se chama o estudante do 5.º ano?",o:["Cardeal", "Papa", "Bispo"],a:0},
+    {q:"Quem está no topo da hierarquia da Praxe?",o:["O Papa", "O Reitor", "O Cardeal de Curso"],a:0},
+    {q:"Qual é a peça do traje que se usa ao ombro e se pode traçar?",o:["A capa", "A pasta", "A camisa"],a:0},
+    {q:"Como se chama o chapéu do traje académico?",o:["Tricórnio", "Barrete", "Boina"],a:0},
+    {q:"Qual é o órgão máximo da Praxe?",o:["O Cabido de Cardeais", "A Comissão de Praxe", "A Trupe Geral"],a:0},
+    {q:"Em que cerimónia o caloiro passa a novilho?",o:["No Enterro da Gata", "Na Receção ao Caloiro", "Na Imposição de Insígnias"],a:0},
+    {q:"De que cor é a fita dos Cardeais?",o:["Preta", "Branca", "Vermelha"],a:0},
+    {q:"Quantos elementos tem, no mínimo, uma Trupe?",o:["Cinco", "Três", "Dez"],a:0},
+    {q:"Como se chama o símbolo da Trupe, feito com dois paus cruzados?",o:["Padrão", "Bula", "Cajado"],a:0},
+    {q:"Que animal, símbolo de sabedoria, o caloiro deve venerar?",o:["O mocho", "O gato", "O leão"],a:0},
+    {q:"Qual destes é um dia santificado, em que não há Praxe?",o:["Dia das Eleições Académicas", "Dia de São Valentim", "Dia de Carnaval"],a:0},
+    {q:"Quantos padrinhos pode ter cada membro da Academia?",o:["Apenas um", "Dois", "Quantos quiser"],a:0},
+    {q:"Segundo o Código, qual é a maior falta possível à Praxe?",o:["Ser caloiro", "Esquecer o tricórnio", "Chegar atrasado"],a:0}
   ];
-  var TIE={q:'Em que ano foi o grande terramoto de Lisboa?',a:'1755'};
+  var TIE={q:'Quantos centímetros mede, no mínimo, cada braço do padrão da Trupe?',a:'30'};
 
   var st=newState(),showCtl=true,snd=true;
   var net={on:false,code:'',peer:null,p:{},retried:false};
@@ -463,7 +464,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   function setupHTML(){
     return topBar()+
     '<div class="setup" style="grid-template-columns:minmax(0,1fr)"><div><h1>Descobre quem é o <em>amigo secreto</em></h1>'+
-      '<ol class="steps"><li><i>1</i><span>Aparecem '+NQ+' perguntas de cultura geral, uma de cada vez.</span></li>'+
+      '<ol class="steps"><li><i>1</i><span>Aparecem '+NQ+' perguntas sobre o Código da Praxe, uma de cada vez.</span></li>'+
       '<li><i>2</i><span>Cada resposta certa faz aparecer uma peça do boneco.</span></li>'+
       '<li><i>3</i><span>No fim, o grupo descobre quem é o amigo secreto.</span></li></ol>'+
       '<div class="row" style="margin-top:28px"><button class="btn primary" data-act="start" style="font-size:1.3em">Começar o jogo</button></div></div></div>';
